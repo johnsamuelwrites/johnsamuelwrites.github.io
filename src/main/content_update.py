@@ -2400,8 +2400,18 @@ def find_cv_section_bounds(html_content: str, row: ContentRow) -> tuple[int, int
 def cv_entry_exists(html_content: str, row: ContentRow, *, language: str = "en") -> bool:
     if row.local_qid and re.search(rf"\blocal:{re.escape(row.local_qid)}\b|\b{re.escape(row.local_qid)}\b", html_content):
         return True
-    expected = normalize_text(cv_content(row, language))
-    return bool(expected and normalize_text(strip_tags(html_content)).find(expected) >= 0)
+    content = cv_content(row, language)
+    page_text = normalize_text(strip_tags(html_content))
+    if normalize_text(content) in page_text:
+        return True
+    # Restore the CSV suffix where the page renders that same URL as a link.
+    url = TRAILING_URL_RE.search(content)
+    if not url:
+        return False
+    href = re.escape(esc(url.group(1)))
+    link = rf'\s*\(<a\b[^>]*\s+href=(["\']){href}\1[^>]*>[^<]*</a>\)'
+    with_url = re.sub(link, lambda _: esc(url.group(0)), html_content)
+    return normalize_text(content) in normalize_text(strip_tags(with_url))
 
 
 def insert_cv_entry(
